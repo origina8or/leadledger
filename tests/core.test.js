@@ -1,0 +1,10 @@
+const test=require('node:test'), assert=require('node:assert/strict'), L=require('../core.js');
+test('CSV quotes, commas, BOM, multiline and CRLF',()=>assert.deepEqual(L.csvParse('\uFEFFemail,notes\r\na@example.com,"hello, ""world""\nnext"'),[['email','notes'],['a@example.com','hello, "world"\nnext']]));
+test('invalid CSV rejected',()=>assert.throws(()=>L.csvParse('"unfinished')));
+test('format checks',()=>{for(const m of ['a@x.com','a+b@gmail.com'])assert.equal(L.checkEmail(m),'Format valid');for(const m of ['abc','a..b@x.com','a@-x.com','a@x','@x.com','a@.com'])assert.equal(L.checkEmail(m),'Invalid format');});
+test('Gmail aliases dedupe without changing general addresses',()=>{assert.equal(L.emailKey('A.B+tag@googlemail.com'),'ab@gmail.com');assert.equal(L.emailKey('a.b+tag@example.com'),'a.b+tag@example.com');});
+test('import aliases and evidence-based stage',()=>{const rows=L.importCSV('Company Name,Email Address,State,Result,Owner Name,Owner Status\nExample,a@gmail.com,TX,valid,Jane,confirmed\nOther,a+tag@gmail.com,CA,valid,,\nThird,b@gmail.com,CA,valid,,\nFourth,c@gmail.com,NY,unknown,,');assert.deepEqual(L.annotate(rows).map(r=>r.stage),['Qualified','Duplicate','Owner pending','Pending email']);});
+test('blank owner cannot be confirmed',()=>assert.equal(L.clean({owner_status:'Confirmed'}).owner_status,'Pending'));
+test('CSV formula cells escaped',()=>assert.ok(L.exportCSV([{business:'=1+1'}]).includes('"\'=1+1"')));
+test('CSV export roundtrip and status',()=>{const x=L.clean({email:'a@example.com',business:'A, B',verification:'deliverable'});assert.deepEqual(L.importCSV(L.exportCSV(L.annotate([x]))),[x]);});
+test('uncertain outcome preserved after save and reload',()=>assert.equal(L.clean({verification:'Uncertain'}).verification,'Uncertain'));

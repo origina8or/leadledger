@@ -1,0 +1,5 @@
+node_modules/
+*.local.csv
+leads/
+.env
+.DS_Store
